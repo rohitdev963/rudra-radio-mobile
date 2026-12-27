@@ -1,6 +1,5 @@
 package com.rudra.radio.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,11 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import com.rudra.radio.data.AudioItem
@@ -49,6 +44,7 @@ import com.rudra.radio.ui.theme.RudraColors
 @Composable
 fun DiscoveryShelf(
     state: PlayerUiState,
+    isPortrait: Boolean,
     onSelectPreset: (String) -> Unit,
     onPlayItem: (AudioItem) -> Unit,
     onScanLocal: () -> Unit,
@@ -83,7 +79,7 @@ fun DiscoveryShelf(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = "${visibleItems.size} Tracks",
@@ -92,13 +88,9 @@ fun DiscoveryShelf(
                     color = RudraColors.InkMuted,
                 )
                 Spacer(Modifier.weight(1f))
+                GlassPillButton(label = "Rescan", icon = Icons.Rounded.LibraryMusic, onClick = onScanLocal)
                 GlassPillButton(
-                    label = "Rescan Device",
-                    icon = Icons.Rounded.LibraryMusic,
-                    onClick = onScanLocal,
-                )
-                GlassPillButton(
-                    label = "Add Music Folder",
+                    label = "Folder",
                     icon = Icons.Rounded.CreateNewFolder,
                     selected = state.hasCustomFolder,
                     onClick = onAddFolder,
@@ -108,9 +100,7 @@ fun DiscoveryShelf(
 
         if (state.isLoadingList) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(172.dp),
+                modifier = Modifier.fillMaxWidth().height(120.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
@@ -128,6 +118,21 @@ fun DiscoveryShelf(
                 onAddFolder = onAddFolder,
                 onBrowseIndia = { onSelectPreset("india") },
             )
+        } else if (isPortrait) {
+            // Vertical touch-friendly list rows in portrait phone mode
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visibleItems.forEach { item ->
+                    val isCurrent = state.currentItem?.id == item.id
+                    MediaListRow(
+                        item = item,
+                        isCurrent = isCurrent,
+                        isPlaying = isCurrent && state.isPlaying,
+                        isFavorite = item.id in state.favoriteIds,
+                        lowRamMode = state.lowRamMode,
+                        onClick = { onPlayItem(item) },
+                    )
+                }
+            }
         } else {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -135,12 +140,11 @@ fun DiscoveryShelf(
             ) {
                 items(visibleItems, key = { it.id }) { item ->
                     val isCurrent = state.currentItem?.id == item.id
-                    val isFav = item.id in state.favoriteIds
                     MediaTileCard(
                         item = item,
                         isCurrent = isCurrent,
                         isPlaying = isCurrent && state.isPlaying,
-                        isFavorite = isFav,
+                        isFavorite = item.id in state.favoriteIds,
                         lowRamMode = state.lowRamMode,
                         onClick = { onPlayItem(item) },
                     )
@@ -150,9 +154,8 @@ fun DiscoveryShelf(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun MediaTileCard(
+private fun MediaListRow(
     item: AudioItem,
     isCurrent: Boolean,
     isPlaying: Boolean,
@@ -160,35 +163,24 @@ private fun MediaTileCard(
     lowRamMode: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    Surface(
+    InteractiveGlassBox(
         onClick = onClick,
-        modifier = Modifier.width(156.dp),
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isCurrent) RudraColors.CyanMintSoft else RudraColors.GlassSurface.copy(alpha = 0.70f),
-            contentColor = RudraColors.Ink,
-            focusedContainerColor = RudraColors.GlassFocusFill,
-            focusedContentColor = Color.White,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(
-                BorderStroke(
-                    width = if (isCurrent) 1.5.dp else 1.dp,
-                    color = if (isCurrent) RudraColors.CyanMint else RudraColors.GlassHairline,
-                ),
-                shape = shape,
-            ),
-            focusedBorder = Border(BorderStroke(2.dp, RudraColors.CyanMint), shape = shape),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.045f, pressedScale = 0.97f),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        containerColor = if (isCurrent) RudraColors.CyanMintSoft else RudraColors.GlassSurface.copy(alpha = 0.68f),
+        focusedContainerColor = RudraColors.GlassFocusFill,
+        borderColor = if (isCurrent) RudraColors.CyanMint else RudraColors.GlassHairline,
+        focusedBorderColor = RudraColors.CyanMint,
+        focusedScale = 1.02f,
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(104.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
             ) {
                 if (item.artworkUrl.isNullOrBlank()) {
                     FallbackArtworkImage(isLiveRadio = item.isLiveRadio, modifier = Modifier.fillMaxSize())
@@ -202,7 +194,79 @@ private fun MediaTileCard(
                         error = { FallbackArtworkImage(isLiveRadio = item.isLiveRadio, modifier = Modifier.fillMaxSize()) },
                     )
                 }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.title,
+                    fontFamily = JakartaFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = if (isCurrent) RudraColors.CyanMint else RudraColors.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (item.isLiveRadio && item.bitrateKbps > 0) "${item.country.ifBlank { item.codec }} · ${item.bitrateKbps}k"
+                    else item.subtitle,
+                    fontFamily = OutfitFamily,
+                    fontSize = 12.sp,
+                    color = RudraColors.InkDim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isPlaying) {
+                LiveEqBars(active = true, lowRamMode = lowRamMode, barHeight = 14.dp)
+            }
+            if (isFavorite) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = "Saved",
+                    tint = RudraColors.AmberLive,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
 
+@Composable
+private fun MediaTileCard(
+    item: AudioItem,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    isFavorite: Boolean,
+    lowRamMode: Boolean,
+    onClick: () -> Unit,
+) {
+    InteractiveGlassBox(
+        onClick = onClick,
+        modifier = Modifier.width(156.dp),
+        shape = RoundedCornerShape(18.dp),
+        containerColor = if (isCurrent) RudraColors.CyanMintSoft else RudraColors.GlassSurface.copy(alpha = 0.70f),
+        focusedContainerColor = RudraColors.GlassFocusFill,
+        borderColor = if (isCurrent) RudraColors.CyanMint else RudraColors.GlassHairline,
+        focusedBorderColor = RudraColors.CyanMint,
+        borderWidth = if (isCurrent) 1.5.dp else 1.dp,
+        focusedScale = 1.045f,
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(12.dp)),
+            ) {
+                if (item.artworkUrl.isNullOrBlank()) {
+                    FallbackArtworkImage(isLiveRadio = item.isLiveRadio, modifier = Modifier.fillMaxSize())
+                } else {
+                    SubcomposeAsyncImage(
+                        model = item.artworkUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        loading = { FallbackArtworkImage(isLiveRadio = item.isLiveRadio, modifier = Modifier.fillMaxSize()) },
+                        error = { FallbackArtworkImage(isLiveRadio = item.isLiveRadio, modifier = Modifier.fillMaxSize()) },
+                    )
+                }
                 if (isPlaying) {
                     Box(
                         modifier = Modifier
@@ -219,14 +283,10 @@ private fun MediaTileCard(
                         imageVector = Icons.Rounded.Favorite,
                         contentDescription = "Saved",
                         tint = RudraColors.AmberLive,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(15.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(15.dp),
                     )
                 }
             }
-
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = item.title,
@@ -259,40 +319,35 @@ private fun EmptyShelfCard(
     onAddFolder: () -> Unit,
     onBrowseIndia: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp)
             .background(RudraColors.GlassSurface.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-            Text(
-                text = when {
-                    mode == PlayerMode.LOCAL -> "No local music loaded yet"
-                    preset == "saved" -> "No saved stations yet"
-                    preset == "recent" -> "No recently played stations"
-                    else -> "No matching stations"
-                },
-                fontFamily = JakartaFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 17.sp,
-                color = RudraColors.Ink,
-            )
-            Text(
-                text = if (mode == PlayerMode.LOCAL) {
-                    "Grant audio permission to auto-scan, or choose any custom music folder."
-                } else {
-                    "Switch to India or try a live search to start listening."
-                },
-                fontFamily = OutfitFamily,
-                fontSize = 13.sp,
-                color = RudraColors.InkMuted,
-            )
-        }
-        Spacer(Modifier.width(16.dp))
+        Text(
+            text = when {
+                mode == PlayerMode.LOCAL -> "No local music loaded yet"
+                preset == "saved" -> "No saved stations yet"
+                preset == "recent" -> "No recently played stations"
+                else -> "No matching stations"
+            },
+            fontFamily = JakartaFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            color = RudraColors.Ink,
+        )
+        Text(
+            text = if (mode == PlayerMode.LOCAL) {
+                "Grant audio permission to auto-scan, or choose any custom music folder."
+            } else {
+                "Switch to India or try a live search to start listening."
+            },
+            fontFamily = OutfitFamily,
+            fontSize = 13.sp,
+            color = RudraColors.InkMuted,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (mode == PlayerMode.LOCAL) {
                 GlassPillButton(label = "Scan Music", icon = Icons.Rounded.LibraryMusic, selected = true, onClick = onScanLocal)

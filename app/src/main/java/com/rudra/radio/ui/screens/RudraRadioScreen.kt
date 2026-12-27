@@ -6,15 +6,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -54,7 +59,9 @@ fun RudraRadioScreen(
     onRequestAudioPermission: () -> Unit,
     onPickMusicFolder: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isPortrait = maxWidth < maxHeight || maxWidth < 600.dp
+
         BackHandler(enabled = state.screenOffActive || state.showQueueDrawer || state.showSearchDialog || state.showSettingsDialog) {
             when {
                 state.screenOffActive -> vm.setScreenOff(false)
@@ -63,58 +70,52 @@ fun RudraRadioScreen(
                 state.showSettingsDialog -> vm.setSettingsVisible(false)
             }
         }
+
         ObsidianArtworkBackdrop(
             artworkUrl = state.currentItem?.artworkUrl,
             isLiveRadio = state.currentItem?.isLiveRadio ?: (state.mode == PlayerMode.RADIO),
             lowRamMode = state.lowRamMode,
         )
 
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .then(if (isPortrait) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(
+                horizontal = if (isPortrait) 16.dp else 32.dp,
+                vertical = if (isPortrait) 14.dp else 20.dp,
+            )
+
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = contentModifier,
+            verticalArrangement = Arrangement.spacedBy(if (isPortrait) 14.dp else 18.dp),
         ) {
-            // Top command bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Option 3 Rudra brand lockup
+            if (isPortrait) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.detox_brand_mark),
-                        contentDescription = "Rudra",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(34.dp),
+                    BrandLockup()
+                    Spacer(Modifier.weight(1f))
+                    GlassPillButton(
+                        label = "Search",
+                        icon = Icons.Rounded.Search,
+                        selected = state.searchQuery.isNotBlank(),
+                        onClick = { vm.setSearchVisible(true) },
+                        iconOnly = true,
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = "● RADIO & MUSIC",
-                            fontFamily = JakartaFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            letterSpacing = 0.16.em,
-                            color = RudraColors.CyanMint,
-                        )
-                        Image(
-                            painter = painterResource(R.drawable.detox_wordmark),
-                            contentDescription = "RUDRA",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.width(116.dp),
-                        )
-                    }
+                    GlassPillButton(
+                        label = "Screen Off",
+                        icon = Icons.Rounded.DarkMode,
+                        onClick = { vm.setScreenOff(true) },
+                        iconOnly = true,
+                    )
                 }
-
-                Spacer(Modifier.width(10.dp))
-
-                // Mode toggle
                 Row(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .background(RudraColors.GlassSurface.copy(alpha = 0.78f), RoundedCornerShape(999.dp))
                         .border(1.dp, RudraColors.GlassHairline, RoundedCornerShape(999.dp))
                         .padding(4.dp),
@@ -125,6 +126,7 @@ fun RudraRadioScreen(
                         icon = Icons.Rounded.Radio,
                         selected = state.mode == PlayerMode.RADIO,
                         onClick = { vm.switchMode(PlayerMode.RADIO) },
+                        modifier = Modifier.weight(1f),
                     )
                     GlassPillButton(
                         label = "Local Music",
@@ -136,27 +138,60 @@ fun RudraRadioScreen(
                                 onRequestAudioPermission()
                             }
                         },
+                        modifier = Modifier.weight(1f),
                     )
                 }
-
-                Spacer(Modifier.weight(1f))
-
-                GlassPillButton(
-                    label = if (state.searchQuery.isBlank()) "Search" else state.searchQuery,
-                    icon = Icons.Rounded.Search,
-                    selected = state.searchQuery.isNotBlank(),
-                    onClick = { vm.setSearchVisible(true) },
-                )
-                GlassPillButton(
-                    label = "Screen Off",
-                    icon = Icons.Rounded.DarkMode,
-                    onClick = { vm.setScreenOff(true) },
-                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BrandLockup()
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .background(RudraColors.GlassSurface.copy(alpha = 0.78f), RoundedCornerShape(999.dp))
+                            .border(1.dp, RudraColors.GlassHairline, RoundedCornerShape(999.dp))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        GlassPillButton(
+                            label = "Live Radio",
+                            icon = Icons.Rounded.Radio,
+                            selected = state.mode == PlayerMode.RADIO,
+                            onClick = { vm.switchMode(PlayerMode.RADIO) },
+                        )
+                        GlassPillButton(
+                            label = "Local Music",
+                            icon = Icons.Rounded.LibraryMusic,
+                            selected = state.mode == PlayerMode.LOCAL,
+                            onClick = {
+                                vm.switchMode(PlayerMode.LOCAL)
+                                if (!state.hasAudioPermission && !state.hasCustomFolder) {
+                                    onRequestAudioPermission()
+                                }
+                            },
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    GlassPillButton(
+                        label = if (state.searchQuery.isBlank()) "Search" else state.searchQuery,
+                        icon = Icons.Rounded.Search,
+                        selected = state.searchQuery.isNotBlank(),
+                        onClick = { vm.setSearchVisible(true) },
+                    )
+                    GlassPillButton(
+                        label = "Screen Off",
+                        icon = Icons.Rounded.DarkMode,
+                        onClick = { vm.setScreenOff(true) },
+                    )
+                }
             }
 
-            // Hero Apple Music / TV Hi-Fi stage
             NowPlayingStage(
                 state = state,
+                isPortrait = isPortrait,
                 onPlayPause = vm::togglePlayPause,
                 onPrev = vm::skipPrevious,
                 onNext = vm::skipNext,
@@ -169,7 +204,6 @@ fun RudraRadioScreen(
                 onOpenQueue = { vm.setQueueDrawerVisible(true) },
             )
 
-            // Error notice pill (if any)
             state.errorMessage?.let { msg ->
                 Row(
                     modifier = Modifier
@@ -185,14 +219,16 @@ fun RudraRadioScreen(
                         fontFamily = OutfitFamily,
                         fontSize = 13.sp,
                         color = Color(0xFFFFDCE2),
+                        modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(8.dp))
                     GlassPillButton(label = "Dismiss", onClick = vm::clearError)
                 }
             }
 
-            // Discovery presets + cards rail
             DiscoveryShelf(
                 state = state,
+                isPortrait = isPortrait,
                 onSelectPreset = vm::selectRadioPreset,
                 onPlayItem = { vm.playItem(it) },
                 onScanLocal = {
@@ -202,7 +238,6 @@ fun RudraRadioScreen(
             )
         }
 
-        // Slide-in side Queue Drawer
         QueueDrawer(
             visible = state.showQueueDrawer,
             queue = state.queue,
@@ -236,5 +271,36 @@ fun RudraRadioScreen(
             visible = state.screenOffActive,
             onWake = { vm.setScreenOff(false) },
         )
+    }
+}
+
+@Composable
+private fun BrandLockup() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.detox_brand_mark),
+            contentDescription = "Rudra",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(34.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = "● RADIO & MUSIC",
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp,
+                letterSpacing = 0.16.em,
+                color = RudraColors.CyanMint,
+            )
+            Image(
+                painter = painterResource(R.drawable.detox_wordmark),
+                contentDescription = "RUDRA",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(114.dp),
+            )
+        }
     }
 }

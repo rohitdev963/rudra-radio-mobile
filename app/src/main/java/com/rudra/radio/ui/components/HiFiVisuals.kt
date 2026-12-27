@@ -5,12 +5,15 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,28 +25,31 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import androidx.compose.ui.graphics.vector.ImageVector
 import coil.compose.AsyncImage
 import com.rudra.radio.R
 import com.rudra.radio.ui.theme.JakartaFamily
@@ -53,7 +59,7 @@ import java.util.Locale
 
 /**
  * Full-bleed Apple Music-inspired obsidian backdrop.
- * Blurs artwork only on API 31+ high-RAM devices; low-RAM TVs get a smooth zero-cost gradient.
+ * Blurs artwork only on API 31+ high-RAM devices; low-RAM TVs get a zero-cost gradient.
  */
 @Composable
 fun ObsidianArtworkBackdrop(
@@ -86,7 +92,6 @@ fun ObsidianArtworkBackdrop(
             }
         }
 
-        // Dual ambient nebula tint (cyan-mint + warm amber for live radio, sky + mint for local)
         val accentRight = if (isLiveRadio) RudraColors.AmberLive else RudraColors.SkyAccent
         Box(
             modifier = Modifier
@@ -101,7 +106,7 @@ fun ObsidianArtworkBackdrop(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(accentRight.copy(alpha = 0.13f), Color.Transparent),
-                        center = Offset(1500f, 700f),
+                        center = Offset(1200f, 820f),
                         radius = 860f,
                     )
                 )
@@ -119,9 +124,55 @@ fun ObsidianArtworkBackdrop(
 }
 
 /**
- * 5-bar micro equalizer using composite-only scaleY transforms.
- * Automatically rests calmly when paused or in low-RAM mode.
+ * Universal touch + D-pad interactive container.
+ * Uses standard Foundation `clickable` + `onFocusChanged` so both phone finger taps
+ * and Android TV D-pad OK/Enter work reliably (fixes tv-material Surface touch bug).
  */
+@Composable
+fun InteractiveGlassBox(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(999.dp),
+    containerColor: Color = RudraColors.GlassSurface.copy(alpha = 0.78f),
+    focusedContainerColor: Color = RudraColors.GlassFocusFill,
+    borderColor: Color = RudraColors.GlassHairline,
+    focusedBorderColor: Color = RudraColors.CyanMint,
+    focusedBorderWidth: Dp = 2.dp,
+    borderWidth: Dp = 1.dp,
+    focusedScale: Float = 1.04f,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable (focused: Boolean) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focused) focusedScale else 1f,
+        animationSpec = tween(durationMillis = RudraMotion.FOCUS_MS, easing = RudraMotion.EaseOut),
+        label = "interactiveScale",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(if (focused) focusedContainerColor else containerColor, shape)
+            .border(if (focused) focusedBorderWidth else borderWidth, if (focused) focusedBorderColor else borderColor, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = contentAlignment,
+    ) {
+        content(focused)
+    }
+}
+
 @Composable
 fun LiveEqBars(
     active: Boolean,
@@ -169,7 +220,6 @@ fun LiveEqBars(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun GlassPillButton(
     label: String,
@@ -180,32 +230,27 @@ fun GlassPillButton(
     accent: Color = RudraColors.CyanMint,
     iconOnly: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(999.dp)
     val baseFill = if (selected) accent.copy(alpha = 0.22f) else RudraColors.GlassSurface.copy(alpha = 0.78f)
     val baseBorder = if (selected) accent.copy(alpha = 0.68f) else RudraColors.GlassHairline
 
-    Surface(
+    InteractiveGlassBox(
         onClick = onClick,
         modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = baseFill,
-            contentColor = if (selected) accent else RudraColors.Ink,
-            focusedContainerColor = accent,
-            focusedContentColor = Color(0xFF04151C),
-            pressedContainerColor = accent.copy(alpha = 0.85f),
-            pressedContentColor = Color(0xFF04151C),
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, baseBorder), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.045f, pressedScale = 0.97f),
-    ) {
+        containerColor = baseFill,
+        focusedContainerColor = accent,
+        borderColor = baseBorder,
+        focusedBorderColor = Color.White,
+        focusedScale = 1.045f,
+    ) { focused ->
+        val fg = when {
+            focused -> Color(0xFF04151C)
+            selected -> accent
+            else -> RudraColors.Ink
+        }
         Row(
             modifier = Modifier.padding(
-                horizontal = if (iconOnly) 11.dp else 15.dp,
-                vertical = if (iconOnly) 10.dp else 8.dp,
+                horizontal = if (iconOnly) 12.dp else 15.dp,
+                vertical = if (iconOnly) 11.dp else 10.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -214,6 +259,7 @@ fun GlassPillButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = if (iconOnly) label else null,
+                    tint = fg,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -223,6 +269,7 @@ fun GlassPillButton(
                     fontFamily = JakartaFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
+                    color = fg,
                     maxLines = 1,
                 )
             }
@@ -233,16 +280,15 @@ fun GlassPillButton(
 @Composable
 fun FallbackArtworkImage(isLiveRadio: Boolean, modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier
-            .background(
-                Brush.linearGradient(
-                    colors = if (isLiveRadio) {
-                        listOf(Color(0xFF0B2230), Color(0xFF0B1626))
-                    } else {
-                        listOf(Color(0xFF141B34), Color(0xFF0B1222))
-                    }
-                )
-            ),
+        modifier = modifier.background(
+            Brush.linearGradient(
+                colors = if (isLiveRadio) {
+                    listOf(Color(0xFF0B2230), Color(0xFF0B1626))
+                } else {
+                    listOf(Color(0xFF141B34), Color(0xFF0B1222))
+                }
+            )
+        ),
         contentAlignment = Alignment.Center,
     ) {
         Image(

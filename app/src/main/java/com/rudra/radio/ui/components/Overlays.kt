@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,15 +19,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -55,11 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.rudra.radio.data.AudioItem
 import com.rudra.radio.data.EqPreset
@@ -72,7 +71,6 @@ import com.rudra.radio.ui.theme.RudraColors
 import com.rudra.radio.ui.theme.RudraMotion
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun QueueDrawer(
     visible: Boolean,
@@ -109,10 +107,13 @@ fun QueueDrawer(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             Column(
                 modifier = Modifier
-                    .width(380.dp)
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 360.dp)
                     .fillMaxHeight()
                     .background(RudraColors.GlassSurfaceStrong)
                     .border(1.dp, RudraColors.GlassHairline)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -149,19 +150,17 @@ fun QueueDrawer(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Surface(
+                                InteractiveGlassBox(
                                     onClick = { onPlay(item) },
                                     modifier = Modifier.weight(1f),
-                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-                                    colors = ClickableSurfaceDefaults.colors(
-                                        containerColor = if (isCurrent) RudraColors.CyanMintSoft else Color.White.copy(alpha = 0.05f),
-                                        contentColor = RudraColors.Ink,
-                                        focusedContainerColor = RudraColors.GlassFocusFill,
-                                        focusedContentColor = Color.White,
-                                    ),
-                                    border = ClickableSurfaceDefaults.border(
-                                        focusedBorder = Border(BorderStroke(1.5.dp, RudraColors.CyanMint), shape = RoundedCornerShape(12.dp)),
-                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    containerColor = if (isCurrent) RudraColors.CyanMintSoft else Color.White.copy(alpha = 0.05f),
+                                    focusedContainerColor = RudraColors.GlassFocusFill,
+                                    borderColor = if (isCurrent) RudraColors.CyanMint.copy(alpha = 0.45f) else Color.Transparent,
+                                    focusedBorderColor = RudraColors.CyanMint,
+                                    focusedBorderWidth = 1.5.dp,
+                                    focusedScale = 1.02f,
+                                    contentAlignment = Alignment.CenterStart,
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                         Text(
@@ -219,12 +218,14 @@ fun SearchOverlay(
     ) {
         Column(
             modifier = Modifier
-                .padding(top = 72.dp)
-                .width(560.dp)
+                .statusBarsPadding()
+                .padding(top = 48.dp, start = 16.dp, end = 16.dp)
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .background(RudraColors.GlassSurfaceStrong, RoundedCornerShape(22.dp))
                 .border(1.dp, RudraColors.CyanMint.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
                 .clickable(enabled = false) {}
-                .padding(22.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -316,11 +317,16 @@ fun AudioSettingsOverlay(
     ) {
         Column(
             modifier = Modifier
-                .width(620.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .fillMaxWidth()
+                .widthIn(max = 620.dp)
                 .background(RudraColors.GlassSurfaceStrong, RoundedCornerShape(24.dp))
                 .border(1.dp, RudraColors.GlassHairline, RoundedCornerShape(24.dp))
                 .clickable(enabled = false) {}
-                .padding(24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(
@@ -363,8 +369,8 @@ fun AudioSettingsOverlay(
                     fontSize = 11.sp,
                     color = RudraColors.InkDim,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sleepOptions.forEach { mins ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(sleepOptions, key = { it }) { mins ->
                         val active = state.sleepPresetMinutes == mins
                         GlassPillButton(
                             label = if (mins == 0) "Off" else "${mins}m",
@@ -379,7 +385,7 @@ fun AudioSettingsOverlay(
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -387,6 +393,8 @@ fun AudioSettingsOverlay(
                     fontFamily = OutfitFamily,
                     fontSize = 12.sp,
                     color = RudraColors.InkDim,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
                 )
                 GlassPillButton(label = "Choose Music Folder", onClick = onAddFolder)
             }
