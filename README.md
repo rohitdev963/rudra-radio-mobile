@@ -1,3 +1,5 @@
+> **Archived:** Active Rudra Radio & Music development has moved to **[rohitdev963/rudra-radio-expo](https://github.com/rohitdev963/rudra-radio-expo)** (React Native / Expo SDK 58, Liquid Glass UI, vinyl sleeve & cassette stages, live ICY metadata, Liquid Glass vinyl-radio icon). Existing code, releases & APKs remain preserved below as read-only history.
+
 <p align="center">
   <img src="app/src/main/res/drawable-nodpi/detox_tv_banner.png" alt="Rudra Radio & Music Banner" width="600" />
 </p>
